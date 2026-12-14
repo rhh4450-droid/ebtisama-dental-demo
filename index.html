@@ -2208,7 +2208,7 @@ const CLINIC_WA = '';
   if (!waOff()) try { w = window.open('', '_blank'); } catch (err) { w = null; }
   msg.className = 'msg'; msg.textContent = L('نسجّل الحجز...', 'Saving your booking...');
   const c = await sbReady;
-  let saved = false, clash = false;
+  let saved = false, clash = false, limited = false;
   if (c) {
    await refreshTaken();
    if (dm) { doc = freeDoc(day, t); if (doc) ({url, changeUrl, row} = compose(doc)); }
@@ -2219,8 +2219,10 @@ const CLINIC_WA = '';
      // قاعدة قديمة بدون عمود payment: ينحفظ الحجز بدونه (طريقة الدفع تبقى برسالة الواتساب)
      if (error && row.payment && /payment/i.test(String(error.message || ''))) { const r2 = Object.assign({}, row); delete r2.payment; ({error} = await c.from('bookings').insert(r2)); }
      saved = !error;
+     // حد الحجوزات بالقاعدة: نفس الرقم 3 حجوزات باليوم
+     limited = !!error && /too_many_bookings/.test(String(error.message || ''));
     } catch (err) { saved = false; }
-    if (!saved) { await refreshTaken(); clash = takenFor(day, dm ? doc.id : undefined).has(t); }
+    if (!saved && !limited) { await refreshTaken(); clash = takenFor(day, dm ? doc.id : undefined).has(t); }
    }
   }
   sending = false; btn.disabled = false;
@@ -2231,8 +2233,8 @@ const CLINIC_WA = '';
   }
   if (w) { try { w.opener = null; w.location.href = url; } catch (err) { w = null; } }
   if (saved) { showBooked(url, !!w, service, d, t, changeUrl, docLabel(doc), pay); clearAfterBooked(); }
-  else if (waOff()) { msg.className = 'msg'; msg.textContent = 'We couldn\'t save your booking. Please check your connection and try again.'; }
-  else showOpened(url, !!w, L('تعذّر تسجيل الحجز في الموقع، لكن رسالة واتساب تصل إلى العيادة.', 'We couldn\'t save the booking on the site, but your WhatsApp message will reach the clinic.'));
+  else if (waOff()) { msg.className = 'msg'; msg.textContent = limited ? 'You have reached today\'s booking limit for this number. Please call the clinic to book more.' : 'We couldn\'t save your booking. Please check your connection and try again.'; }
+  else showOpened(url, !!w, limited ? L('وصلت لحد الحجوزات اليومي من هذا الرقم (3 حجوزات). رسالة واتساب تصل للعيادة وهي ترتب وياك.', 'You have reached today\'s booking limit for this number (3 bookings). Your WhatsApp message will reach the clinic.') : L('تعذّر تسجيل الحجز في الموقع، لكن رسالة واتساب تصل إلى العيادة.', 'We couldn\'t save the booking on the site, but your WhatsApp message will reach the clinic.'));
  });
 
  // نافذة سياسة الخصوصية: تنبني من إعدادات العيادة كل ما تنفتح
