@@ -1,0 +1,25 @@
+# يفتح قاعدة العيادة (Supabase) مرتين باليوم حتى المشروع المجاني ما يوگف بعد أسبوع بدون استعمال.
+# يقرا الأوقات المحجوزة بس (نفس اللي يشوفه أي زائر)، وما يغيّر شي.
+name: keep-alive
+on:
+  schedule:
+    - cron: "17 3,15 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Supabase
+        env:
+          URL: https://exblohzonglivoacxxum.supabase.co
+          KEY: sb_publishable_4S-1-gb6Ys_HlZSuJZ7iaA_fAId49Py
+        run: |
+          d=$(date -u +%F)
+          code=$(curl -s -o /tmp/out.json -w '%{http_code}' -X POST "$URL/rest/v1/rpc/taken_slots" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            -d "{\"from_day\":\"$d\",\"to_day\":\"$d\"}")
+          echo "status $code"; head -c 300 /tmp/out.json; echo
+          test "$code" = 200
