@@ -3,10 +3,13 @@
    - الصور والخطوط والأيقونات: من الحفظ، وتتحدث بالخلفية.
    - طلبات Supabase (الحجوزات والإعدادات والدخول) ما تنحفظ أبدًا.
    - الإشعارات: يعرض {title, body} اللي يجي من السيرفر، والضغط يفتح لوحة العيادة. */
-const VERSION = 'v1';
+const VERSION = 'v3';
 const CACHE = 'clinic-' + VERSION;
 const EN = /[?&]ed=intl\b/.test(self.location.search);
-const CORE = ['./', 'hero.jpg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+const CORE = ['./', 'hero.jpg', 'hero.webp', 'logo-mark.webp', 'whitening-after.webp', 'whitening-before.webp', 'map.webp',
+  'svc-aligner.webp', 'svc-cleaning.webp', 'svc-filling.webp', 'svc-implant.webp', 'svc-root.webp', 'svc-whitening.webp',
+  'team-implant.webp', 'team-kids.webp', 'team-ortho.webp',
+  'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
@@ -72,18 +75,19 @@ self.addEventListener('push', e => {
     dir: EN ? 'ltr' : 'rtl',
     tag: 'booking',
     renotify: true,
-    data: {url: './#admin'}
+    data: {url: './?tab=bookings#admin'}
   }));
 });
 
 // الضغط على الإشعار يفتح لوحة العيادة
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const target = new URL('./#admin', self.registration.scope).href;
+  // يفتح اللوحة على «الحجوزات» مباشرة
+  const target = new URL('./?tab=bookings#admin', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
     for (const w of list) {
       if (w.url.startsWith(self.registration.scope) && 'focus' in w) {
-        w.postMessage({type: 'open-admin'});
+        w.postMessage({type: 'open-admin', tab: 'bookings'});
         return w.focus();
       }
     }
