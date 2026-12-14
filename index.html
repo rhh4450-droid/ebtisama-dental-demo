@@ -2122,6 +2122,11 @@ const CLINIC_WA = '';
  // طريقة الدفع اختيارية: الضغط على المختار مرة ثانية يشيل الاختيار
  $('fPay').addEventListener('pointerdown', e => { const i = e.target.closest('.pp') && e.target.closest('.pp').querySelector('input'); if (i) i.dataset.was = i.checked ? '1' : ''; });
  $('fPay').addEventListener('click', e => { const i = e.target.closest('input'); if (!i) return; if (i.dataset.was === '1') i.checked = false; i.dataset.was = ''; });
+ // بعد ما الحجز ينحفظ: طريقة الدفع والملاحظة ترجع فارغة (الاسم والموبايل يبقون)، حتى الحجز الجاي ما ياخذها
+ const clearAfterBooked = () => {
+  $('fPay').querySelectorAll('input').forEach(i => { i.checked = false; i.dataset.was = ''; });
+  fNote.value = '';
+ };
  let sending = false;
  $('bookForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -2190,6 +2195,7 @@ const CLINIC_WA = '';
    const list = load(BKEY) || [];
    list.push(Object.assign({}, row, {at: new Date().toISOString()}));
    keep(BKEY, list.slice(-500));
+   clearAfterBooked();
    if (adminOpen()) loadBookings();
    return;
   }
@@ -2224,7 +2230,7 @@ const CLINIC_WA = '';
    return;
   }
   if (w) { try { w.opener = null; w.location.href = url; } catch (err) { w = null; } }
-  if (saved) showBooked(url, !!w, service, d, t, changeUrl, docLabel(doc), pay);
+  if (saved) { showBooked(url, !!w, service, d, t, changeUrl, docLabel(doc), pay); clearAfterBooked(); }
   else if (waOff()) { msg.className = 'msg'; msg.textContent = 'We couldn\'t save your booking. Please check your connection and try again.'; }
   else showOpened(url, !!w, L('تعذّر تسجيل الحجز في الموقع، لكن رسالة واتساب تصل إلى العيادة.', 'We couldn\'t save the booking on the site, but your WhatsApp message will reach the clinic.'));
  });
