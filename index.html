@@ -796,6 +796,13 @@ textarea.ain{min-height:84px;resize:vertical;line-height:1.5}
     <input class="ain" id="admEmail" type="email" autocomplete="username" dir="ltr">
     <label class="alab" for="admPass">كلمة المرور</label>
     <input class="ain" id="admPass" type="password" autocomplete="current-password" dir="ltr">
+    <button type="button" class="abtn line sm" id="admForgot" style="margin-top:8px">نسيت كلمة المرور؟</button>
+   </div>
+   <div id="admSetPw" hidden>
+    <p class="amuted">أهلًا بيك. اختر كلمة مرور للوحة العيادة (8 أحرف أو أكثر)، وبعدها تدخل بالإيميل وهالكلمة من أي جهاز.</p>
+    <label class="alab" for="admNewPass">كلمة المرور الجديدة</label>
+    <input class="ain" id="admNewPass" type="password" autocomplete="new-password" dir="ltr">
+    <button type="button" class="btn book" id="admSetBtn" style="margin-top:10px">احفظ كلمة المرور</button>
    </div>
    <p class="ferr" id="admCodeErr" role="alert"></p>
    <button class="btn book" type="submit">دخول</button>
@@ -1112,6 +1119,9 @@ const CLINIC_WA = '';
   document.head.appendChild(s);
   setTimeout(no, 12000);
  });
+ // رابط الدعوة أو استرجاع كلمة المرور من Supabase يجي بـ #...&type=invite|recovery (ينقرا قبل ما المكتبة تمسحه)
+ const AUTH_TYPE = REAL ? ((location.hash.match(/type=(invite|recovery)/) || [])[1] || '') : '';
+ let pwPending = !!AUTH_TYPE;
  const sbReady = !REAL ? Promise.resolve(null)
   : loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js')
    .then(() => { sb = window.supabase.createClient(CLINIC_BACKEND.url, CLINIC_BACKEND.anonKey); return sb; })
@@ -1832,7 +1842,8 @@ const CLINIC_WA = '';
   showLogin();
   const c = await sbReady;
   if (!c) { $('admCodeErr').textContent = 'ما قدرنا نوصل لقاعدة البيانات. تأكد من الإنترنت وحدّث الصفحة.'; return; }
-  try { const {data} = await c.auth.getSession(); if (data && data.session && await isOwner()) showPanel(); } catch (e) {}
+  try { const {data} = await c.auth.getSession(); if (!pwPending && data && data.session && await isOwner()) showPanel(); } catch (e) {}
+  if (pwPending) { login.querySelector('.live-only').hidden = true; login.querySelector('[type="submit"]').hidden = true; $('admSetPw').hidden = false; $('admNewPass').focus(); }
  };
  const isOwner = async () => { try { const {data, error} = await sb.rpc('is_owner'); return !error && data === true; } catch (e) { return false; } };
  const closeAdmin = () => { admin.hidden = true; document.body.classList.remove('adm-open'); };
@@ -1876,6 +1887,27 @@ const CLINIC_WA = '';
   err.textContent = '';
   showPanel();
  });
+
+ // اختيار كلمة المرور بعد رابط الدعوة، ونسيت كلمة المرور
+ $('admSetBtn').addEventListener('click', async () => {
+  const err = $('admCodeErr'), pw = $('admNewPass').value;
+  if (pw.length < 8) { err.textContent = 'كلمة المرور لازم تكون 8 أحرف أو أكثر.'; $('admNewPass').focus(); return; }
+  const c = await sbReady; if (!c) return;
+  err.textContent = 'جاري الحفظ...';
+  const {error} = await c.auth.updateUser({password: pw});
+  if (error) { err.textContent = 'ما انحفظت. افتح رابط الإيميل مرة ثانية وجرب.'; return; }
+  pwPending = false; $('admNewPass').value = '';
+  $('admSetPw').hidden = true; login.querySelector('.live-only').hidden = false; login.querySelector('[type="submit"]').hidden = false;
+  if (await isOwner()) { err.textContent = ''; showPanel(); } else err.textContent = 'انحفظت كلمة المرور، بس هذا الحساب مو مسجّل كمالك للعيادة بعد.';
+ });
+ $('admForgot').addEventListener('click', async () => {
+  const err = $('admCodeErr'), email = $('admEmail').value.trim();
+  if (!email) { err.textContent = 'اكتب إيميلك فوك، وبعدين اضغط «نسيت كلمة المرور؟».'; $('admEmail').focus(); return; }
+  const c = await sbReady; if (!c) return;
+  await c.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+  err.textContent = 'إذا الإيميل مسجّل، راح يوصلك رابط تختار بيه كلمة مرور جديدة.';
+ });
+ if (AUTH_TYPE) sbReady.then(() => { try { history.replaceState(null, '', location.pathname + '#admin'); } catch (e) {} openAdmin(); });
 
  // أزرار اللوحة
  panel.addEventListener('click', e => {
