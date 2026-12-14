@@ -516,6 +516,20 @@ textarea.ain{min-height:84px;resize:vertical;line-height:1.5}
 
 /* order 10: Arabic reading under date/time fields */
 .ahint{font-size:13.5px;font-weight:700;color:var(--royal);min-height:1.2em}
+
+/* order 11: booking received card, phone hint */
+.fhint{font-size:14px;color:var(--soft);margin:4px 0 0}
+.okcard{display:grid;gap:10px;margin-top:4px;padding:16px 18px;border-radius:18px;background:#effaf3;border:1.5px solid #bfe9cf;color:var(--ink);font-size:16px}
+.okcard-h{display:flex;align-items:center;gap:10px;font-size:21px}
+.okcard-h b{font-weight:800}
+.okcircle{flex:none}
+.okcard dl{display:grid;gap:4px;margin:0}
+.okcard dl div{display:flex;gap:8px;flex-wrap:wrap}
+.okcard dt{color:var(--soft);font-weight:700;min-width:56px}
+.okcard dd{margin:0;font-weight:800}
+.okcard .okwait{margin:0;font-weight:700;color:#178a43}
+.okcard .btn{justify-self:start;min-height:46px;padding:10px 22px;font-size:16px;color:#fff}
+@media(prefers-reduced-motion:no-preference){.okcircle{animation:checkIn .55s cubic-bezier(.2,.8,.2,1) both}}
 </style>
 </head>
 <body>
@@ -683,10 +697,11 @@ textarea.ain{min-height:84px;resize:vertical;line-height:1.5}
     <p class="ferr" id="eName"></p>
    </div>
    <div class="fgroup">
-    <label class="field" for="fPhone"><span class="sr">رقم الموبايل (اختياري)</span>
+    <label class="field" for="fPhone"><span class="sr">رقم الموبايل</span>
      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1450b8" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg>
-     <input id="fPhone" name="phone" type="tel" placeholder="رقم الموبايل (اختياري)" autocomplete="tel" inputmode="tel" maxlength="20" dir="rtl" aria-describedby="ePhone">
+     <input id="fPhone" name="phone" type="tel" placeholder="رقم الموبايل" autocomplete="tel" inputmode="tel" maxlength="20" dir="rtl" required aria-describedby="phoneHint ePhone">
     </label>
+    <p class="fhint" id="phoneHint">لنؤكد لك الموعد على واتساب.</p>
     <p class="ferr" id="ePhone"></p>
    </div>
    <div class="fgroup">
@@ -1326,7 +1341,7 @@ const CLINIC_WA = '';
  const errs = {name:$('eName'), phone:$('ePhone'), svc:$('eSvc'), day:$('eDay'), time:$('eTime')};
  const setErr = (k, text, field) => { errs[k].textContent = text; if (field) field.setAttribute('aria-invalid', text ? 'true' : 'false'); };
  fName.addEventListener('input', () => { if (fName.value.trim().length >= 2) setErr('name', '', fName); });
- fPhone.addEventListener('input', () => { if (!fPhone.value.trim() || cleanPhone(fPhone.value)) setErr('phone', '', fPhone); });
+ fPhone.addEventListener('input', () => { if (cleanPhone(fPhone.value)) setErr('phone', '', fPhone); });
  fSvc.addEventListener('change', () => { if (fSvc.value) setErr('svc', '', fSvc); });
  fDays.addEventListener('change', () => { setErr('day', ''); buildTimes(); refreshTaken(); });
  fTimes.addEventListener('change', () => setErr('time', ''));
@@ -1352,6 +1367,16 @@ const CLINIC_WA = '';
   link.textContent = opened ? 'إذا ما انفتح، اضغط هنا' : 'اضغط هنا لفتح واتساب';
   msg.appendChild(link);
  };
+ // بطاقة «وصل طلبك» بعد ما ينحفظ الحجز
+ const showBooked = (url, opened, service, d, t) => {
+  msg.className = 'msg';
+  msg.innerHTML = `<div class="okcard">
+   <div class="okcard-h"><svg class="okcircle" width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1fb357"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>وصل طلبك</b></div>
+   <dl><div><dt>الخدمة</dt><dd>${esc(service)}</dd></div><div><dt>الموعد</dt><dd>${esc(dateText(d))}، ${esc(timeLong(t))}</dd></div></dl>
+   <p class="okwait">بانتظار تأكيد العيادة. سيصلك التأكيد على واتساب.</p>
+   <a class="btn wa" href="${esc(url)}" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#waIcon"/></svg>${opened ? 'افتح واتساب العيادة مرة ثانية' : 'افتح واتساب العيادة'}</a>
+  </div>`;
+ };
  const goTo = el => {
   (el.closest('.fgroup') || el).scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block: 'center'});
   el.focus({preventScroll: true});
@@ -1371,11 +1396,11 @@ const CLINIC_WA = '';
   const day = (fDays.querySelector('input:checked') || {}).value;
   const time = (fTimes.querySelector('input:checked') || {}).value;
   setErr('name', !name ? 'اكتب اسمك.' : name.length < 2 ? 'اكتب اسمك كاملًا.' : '', fName);
-  setErr('phone', phoneRaw && !phone ? 'اكتب رقمًا صحيحًا أو اترك الخانة فارغة.' : '', fPhone);
+  setErr('phone', !phoneRaw ? 'اكتب رقم الموبايل.' : !phone ? 'اكتب رقم موبايل صحيحًا.' : '', fPhone);
   setErr('svc', fSvc.value ? '' : 'اختر الخدمة.', fSvc);
   setErr('day', day ? '' : 'اختر اليوم.');
   setErr('time', time ? '' : 'اختر الوقت.');
-  const bad = [[name.length < 2, fName], [phoneRaw && !phone, fPhone], [!fSvc.value, fSvc], [!day, fDays], [!time, fTimes]].filter(x => x[0]).map(x => x[1]);
+  const bad = [[name.length < 2, fName], [!phone, fPhone], [!fSvc.value, fSvc], [!day, fDays], [!time, fTimes]].filter(x => x[0]).map(x => x[1]);
   if (bad.length) {
    msg.textContent = '';
    shake(bad);
@@ -1402,7 +1427,7 @@ const CLINIC_WA = '';
   if (!REAL) {
    let w = null;
    try { w = window.open(url, '_blank'); if (w) w.opener = null; } catch (err) { w = null; }
-   showOpened(url, !!w);
+   showBooked(url, !!w, service, d, t);
    const list = load(BKEY) || [];
    list.push(Object.assign({}, row, {at: new Date().toISOString()}));
    keep(BKEY, list.slice(-500));
@@ -1437,7 +1462,8 @@ const CLINIC_WA = '';
    return;
   }
   if (w) { try { w.opener = null; w.location.href = url; } catch (err) { w = null; } }
-  showOpened(url, !!w, saved ? '' : 'تعذّر تسجيل الحجز في الموقع، لكن رسالة واتساب تصل إلى العيادة.');
+  if (saved) showBooked(url, !!w, service, d, t);
+  else showOpened(url, !!w, 'تعذّر تسجيل الحجز في الموقع، لكن رسالة واتساب تصل إلى العيادة.');
  });
 
  // قبل وبعد
@@ -1774,14 +1800,14 @@ const CLINIC_WA = '';
  };
  const pad4 = n => String(n).padStart(4, '0');
  const stamp = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getDate()} ${MONTHS[d.getMonth()]} ${clock(d.getHours() * 60 + d.getMinutes())} ${d.getHours() < 12 ? 'ص' : 'م'}`; };
- const patientWa = b => {
+ const patientWa = (b, msgText) => {
   let n = digits(b.phone || '').replace(/[^\d+]/g, '');
   if (!n) return '';
   if (n.startsWith('+')) n = n.slice(1);
   else if (n.startsWith('00')) n = n.slice(2);
   else if (n.startsWith('0')) n = (CLINIC.dial || '') + n.slice(1);
   if (!/^\d{8,15}$/.test(n)) return '';
-  const text = `السلام عليكم ${b.name}، معك ${CLINIC.name} بخصوص موعدك يوم ${dateText(keyToDate(b.day))} الساعة ${timeLong(toMin(b.time))}.`;
+  const text = msgText || `السلام عليكم ${b.name}، معك ${CLINIC.name} بخصوص موعدك يوم ${dateText(keyToDate(b.day))} الساعة ${timeLong(toMin(b.time))}.`;
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
  };
  const drawBookings = () => {
@@ -1800,26 +1826,46 @@ const CLINIC_WA = '';
    : `<p class="amuted">${bkFilter === 'all' ? 'ما وصل أي حجز بعد.' : 'ماكو حجوزات بهالفترة.'} كل ما أحد يضغط «احجز موعد»، ينضاف هنا.</p>`;
   $('aCsv').disabled = !list.length;
  };
- const setStatus = async (id, st) => {
+ const setStatus = async (id, st, w, url) => {
+  const fail = () => { if (w) try { w.close(); } catch (e) {} };
   if (!REAL) {
    const all = load(BKEY) || [];
    const i = localBookings().findIndex(b => String(b.id) === String(id));
-   if (i < 0) return;
+   if (i < 0) { fail(); return; }
    all[i].status = st;
    keep(BKEY, all);
   } else {
-   if (!sb) return;
+   if (!sb) { fail(); return; }
    const {error} = await sb.from('bookings').update({status: st}).eq('id', id);
-   if (error) { say('ما تغيّرت حالة الحجز. جرّب مرة ثانية.', false); return; }
+   if (error) { fail(); say('ما تغيّرت حالة الحجز. جرّب مرة ثانية.', false); return; }
    refreshTaken();
   }
-  say(st === 'confirmed' ? 'تأكد الحجز، ووقته صار «محجوز» بالموقع.' : 'انلغى الحجز.', true);
+  // واتساب ينفتح كمسودة للعيادة، وهي اللي تدز الرسالة
+  let sent = false;
+  if (url) {
+   if (w) { try { w.opener = null; w.location.href = url; sent = true; } catch (e) {} }
+   if (!sent) { try { const x = window.open(url, '_blank'); if (x) { x.opener = null; sent = true; } } catch (e) {} }
+  }
+  const waNote = url ? (sent ? ' انفتح واتساب برسالة جاهزة للمريض، اضغط إرسال.' : ' ما انفتح واتساب، استخدم زر «واتساب» جنب الحجز.') : ' ماكو رقم صالح للمريض، فما انفتح واتساب.';
+  say((st === 'confirmed' ? 'تأكد الحجز، ووقته صار «محجوز» بالموقع.' : 'انلغى الحجز.') + waNote, true);
   buildTimes();
   loadBookings();
  };
  $('aTable').addEventListener('click', e => {
   const b = e.target.closest('[data-bk]');
-  if (b) setStatus(b.dataset.id, b.dataset.bk);
+  if (!b) return;
+  const st = b.dataset.bk, bk = bkList.find(x => String(x.id) === b.dataset.id);
+  let url = '';
+  if (bk) {
+   const when = `يوم ${dateText(keyToDate(bk.day))} الساعة ${timeLong(toMin(bk.time))}`;
+   url = patientWa(bk, st === 'confirmed'
+    ? `السلام عليكم ${bk.name}، تم تأكيد موعدك بالعيادة ${when}. ننتظرك، وإذا تحتاج تغيّر الموعد راسلنا هنا.`
+    : `السلام عليكم ${bk.name}، نعتذر، انلغى موعدك ${when}. راسلنا حتى نرتب لك وقت ثاني.`);
+  }
+  // النافذة تنفتح بنفس الضغطة حتى ما يمنعها المتصفح
+  let w = null;
+  if (url) { try { w = window.open('', '_blank'); } catch (err) { w = null; } }
+  setStatus(b.dataset.id, st, w, url);
  });
  $('aFilter').addEventListener('change', e => { bkFilter = e.target.value; loadBookings(); });
 
